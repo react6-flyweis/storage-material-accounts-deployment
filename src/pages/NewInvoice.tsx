@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import sbdLogo from "@/assets/steel-building-depot-logo.png";
 import { useForm, useFieldArray } from "react-hook-form";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Plus, Calendar, AlertCircle } from "lucide-react";
@@ -583,32 +582,17 @@ export default function NewInvoice() {
         <div className="flex flex-col lg:flex-row justify-between gap-10 mb-12">
           {/* Left: Seller Organization Info */}
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="flex items-center shrink-0">
-                {billingDefaults?.company?.logoUrl ? (
+            {billingDefaults?.company?.logoUrl && (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center shrink-0">
                   <img
                     src={billingDefaults.company.logoUrl}
                     alt={sellerAddress?.companyName || "Company Logo"}
                     className="h-10 max-w-56 object-contain object-left"
                   />
-                ) : companyBrand === "SM" ? (
-                  <div className="flex flex-col">
-                    <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
-                      Storage Materials
-                    </span>
-                    <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
-                      Steel Investments LLC
-                    </span>
-                  </div>
-                ) : (
-                  <img
-                    src={sbdLogo}
-                    alt="Steel Building Depot Logo"
-                    className="h-10 max-w-56 object-contain object-left"
-                  />
-                )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="text-base font-bold text-gray-900 tracking-tight">
               {sellerAddress?.companyName ||

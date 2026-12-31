@@ -1,4 +1,3 @@
-import sbdLogo from "@/assets/steel-building-depot-logo.png";
 import type {
   InvoiceAddress,
   InvoiceBankDetails,
@@ -149,25 +148,10 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
       <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16 mb-16 items-start">
         {/* Col 1: Logo & Seller Company Address */}
         <div className="space-y-4">
-          {invoice.company?.logoUrl ? (
+          {invoice.company?.logoUrl && (
             <img
               src={invoice.company.logoUrl}
               alt={sellerCompanyName}
-              className="h-10 max-w-56 object-contain object-left"
-            />
-          ) : brand === "SM" ? (
-            <div className="flex flex-col">
-              <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
-                Storage Materials
-              </span>
-              <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
-                Steel Investments LLC
-              </span>
-            </div>
-          ) : (
-            <img
-              src={sbdLogo}
-              alt="Steel Building Depot Logo"
               className="h-10 max-w-56 object-contain object-left"
             />
           )}
