@@ -236,35 +236,7 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
               const itemsList = (item as any).items as string[] | undefined;
               const photosList = ((item as any).photos || (item as any).images) as string[] | undefined;
 
-              const brand: InvoiceCompanyBrand =
-    invoice.companyBrand === "SM" || invoice.company?.key === "SM"
-      ? "SM"
-      : "SBD";
-  const sellerCompanyName =
-    invoice.company?.name ||
-    billingAddress?.companyName ||
-    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
-  const brandEmail =
-    invoice.company?.email ||
-    (brand === "SM"
-      ? "travis@storagematerials.com"
-      : "info@steelbuildingdepot.com");
-  const brandWebsite =
-    invoice.company?.website ||
-    (brand === "SM"
-      ? "www.storagematerials.com"
-      : "www.steelbuildingdepot.com");
-  const baseAddressLines =
-    invoice.company?.addressLines && invoice.company.addressLines.length > 0
-      ? invoice.company.addressLines
-      : getAddressLines(billingAddress);
-  const sellerLines = [
-    ...baseAddressLines.filter((l) => l !== brandEmail && l !== brandWebsite),
-    brandEmail,
-    brandWebsite,
-  ];
-
-  return (
+              return (
                 <div
                   key={item.id || item._id || idx}
                   className={`py-3 ${idx > 0 ? "border-t border-gray-100" : ""}`}
@@ -426,35 +398,7 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
                       ? (total * (stage.amount ?? 0)) / 100
                       : stage.amount ?? 0;
 
-                  const brand: InvoiceCompanyBrand =
-    invoice.companyBrand === "SM" || invoice.company?.key === "SM"
-      ? "SM"
-      : "SBD";
-  const sellerCompanyName =
-    invoice.company?.name ||
-    billingAddress?.companyName ||
-    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
-  const brandEmail =
-    invoice.company?.email ||
-    (brand === "SM"
-      ? "travis@storagematerials.com"
-      : "info@steelbuildingdepot.com");
-  const brandWebsite =
-    invoice.company?.website ||
-    (brand === "SM"
-      ? "www.storagematerials.com"
-      : "www.steelbuildingdepot.com");
-  const baseAddressLines =
-    invoice.company?.addressLines && invoice.company.addressLines.length > 0
-      ? invoice.company.addressLines
-      : getAddressLines(billingAddress);
-  const sellerLines = [
-    ...baseAddressLines.filter((l) => l !== brandEmail && l !== brandWebsite),
-    brandEmail,
-    brandWebsite,
-  ];
-
-  return (
+                  return (
                     <div
                       key={stage._id || idx}
                       className="flex justify-between text-xs border-b border-gray-50 pb-2"
