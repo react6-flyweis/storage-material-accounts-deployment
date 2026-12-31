@@ -1,7 +1,9 @@
-import logo from "@/assets/logo.svg";
+import sbdLogo from "@/assets/steel-building-depot-logo.png";
 import type {
   InvoiceAddress,
   InvoiceBankDetails,
+  InvoiceCompanyBrand,
+  InvoiceCompanyInfo,
   PaymentScheduleDocument,
 } from "@/redux/api/invoiceManagementApi";
 import { formatCurrency } from "@/lib/invoice-amounts";
@@ -79,6 +81,8 @@ export interface InvoiceTemplateProps {
     }> | null;
     customerName?: string | null;
     customerId?: any;
+    companyBrand?: InvoiceCompanyBrand | null;
+    company?: InvoiceCompanyInfo | null;
   };
   paymentSchedule?: PaymentScheduleDocument | null;
 }
@@ -106,6 +110,34 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
   const total = Number(invoice.totalAmount) || Math.max(0, subtotal + markup - discount + tax);
   const deposit = Number(invoice.depositAmount) || 0;
 
+  const brand: InvoiceCompanyBrand =
+    invoice.companyBrand === "SM" || invoice.company?.key === "SM"
+      ? "SM"
+      : "SBD";
+  const sellerCompanyName =
+    invoice.company?.name ||
+    billingAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoice.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoice.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoice.company?.addressLines && invoice.company.addressLines.length > 0
+      ? invoice.company.addressLines
+      : getAddressLines(billingAddress);
+  const sellerLines = [
+    ...baseAddressLines.filter((l) => l !== brandEmail && l !== brandWebsite),
+    brandEmail,
+    brandWebsite,
+  ];
+
   return (
     <div className="bg-white rounded-lg p-6 sm:p-14 shadow-sm mx-auto max-w-6xl print:shadow-none print:border-none print:p-0">
       {/* Centered INVOICE Header */}
@@ -117,17 +149,34 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
       <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-16 mb-16 items-start">
         {/* Col 1: Logo & Seller Company Address */}
         <div className="space-y-4">
-          <img
-            src={logo}
-            alt="Logo"
-            className="h-10 max-w-56 object-contain object-left"
-          />
+          {invoice.company?.logoUrl ? (
+            <img
+              src={invoice.company.logoUrl}
+              alt={sellerCompanyName}
+              className="h-10 max-w-56 object-contain object-left"
+            />
+          ) : brand === "SM" ? (
+            <div className="flex flex-col">
+              <span className="text-lg font-black tracking-tight text-[#04296B] uppercase leading-none">
+                Storage Materials
+              </span>
+              <span className="text-[10px] font-semibold tracking-widest text-gray-500 uppercase mt-0.5">
+                Steel Investments LLC
+              </span>
+            </div>
+          ) : (
+            <img
+              src={sbdLogo}
+              alt="Steel Building Depot Logo"
+              className="h-10 max-w-56 object-contain object-left"
+            />
+          )}
           <div>
             <div className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-              {billingAddress?.companyName || "STEEL BUILDING DEPOT"}
+              {sellerCompanyName}
             </div>
             <div className="text-xs text-gray-500 leading-relaxed mt-1">
-              {getAddressLines(billingAddress).map((l, i) => (
+              {sellerLines.map((l, i) => (
                 <div key={i}>{l}</div>
               ))}
             </div>
@@ -203,7 +252,35 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
               const itemsList = (item as any).items as string[] | undefined;
               const photosList = ((item as any).photos || (item as any).images) as string[] | undefined;
 
-              return (
+              const brand: InvoiceCompanyBrand =
+    invoice.companyBrand === "SM" || invoice.company?.key === "SM"
+      ? "SM"
+      : "SBD";
+  const sellerCompanyName =
+    invoice.company?.name ||
+    billingAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoice.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoice.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoice.company?.addressLines && invoice.company.addressLines.length > 0
+      ? invoice.company.addressLines
+      : getAddressLines(billingAddress);
+  const sellerLines = [
+    ...baseAddressLines.filter((l) => l !== brandEmail && l !== brandWebsite),
+    brandEmail,
+    brandWebsite,
+  ];
+
+  return (
                 <div
                   key={item.id || item._id || idx}
                   className={`py-3 ${idx > 0 ? "border-t border-gray-100" : ""}`}
@@ -365,7 +442,35 @@ export default function InvoiceTemplate({ invoice, paymentSchedule }: InvoiceTem
                       ? (total * (stage.amount ?? 0)) / 100
                       : stage.amount ?? 0;
 
-                  return (
+                  const brand: InvoiceCompanyBrand =
+    invoice.companyBrand === "SM" || invoice.company?.key === "SM"
+      ? "SM"
+      : "SBD";
+  const sellerCompanyName =
+    invoice.company?.name ||
+    billingAddress?.companyName ||
+    (brand === "SM" ? "STORAGE MATERIALS" : "STEEL BUILDING DEPOT");
+  const brandEmail =
+    invoice.company?.email ||
+    (brand === "SM"
+      ? "travis@storagematerials.com"
+      : "info@steelbuildingdepot.com");
+  const brandWebsite =
+    invoice.company?.website ||
+    (brand === "SM"
+      ? "www.storagematerials.com"
+      : "www.steelbuildingdepot.com");
+  const baseAddressLines =
+    invoice.company?.addressLines && invoice.company.addressLines.length > 0
+      ? invoice.company.addressLines
+      : getAddressLines(billingAddress);
+  const sellerLines = [
+    ...baseAddressLines.filter((l) => l !== brandEmail && l !== brandWebsite),
+    brandEmail,
+    brandWebsite,
+  ];
+
+  return (
                     <div
                       key={stage._id || idx}
                       className="flex justify-between text-xs border-b border-gray-50 pb-2"

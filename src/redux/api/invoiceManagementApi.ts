@@ -58,7 +58,21 @@ export interface InvoiceBankDetails {
   paymentInstructions?: string;
 }
 
+export type InvoiceCompanyBrand = "SBD" | "SM";
+
+export interface InvoiceCompanyInfo {
+  key: InvoiceCompanyBrand;
+  name: string;
+  addressLines?: string[];
+  email?: string;
+  website?: string;
+  logoUrl?: string;
+}
+
 export interface InvoiceBillingDefaults {
+  companyBrand?: InvoiceCompanyBrand;
+  company?: InvoiceCompanyInfo;
+  companies?: InvoiceCompanyInfo[];
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
@@ -108,11 +122,13 @@ export interface CreateCustomerInvoicePayload {
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
+  companyBrand?: InvoiceCompanyBrand;
   [key: string]: unknown;
 }
 
 export interface UpdateInvoiceBillingPayload {
   invoiceId: string;
+  companyBrand?: InvoiceCompanyBrand;
   billingAddress?: InvoiceAddress;
   recipientAddress?: InvoiceAddress;
   bankDetails?: InvoiceBankDetails;
@@ -594,15 +610,30 @@ export const invoiceManagementApi = createApi({
     }),
 
     // Billing Defaults for forms: GET /api/common/invoices/billing-defaults
-    getInvoiceBillingDefaults: builder.query<InvoiceBillingDefaults, string | void>({
-      query: (leadId) => ({
-        url: "/api/common/invoices/billing-defaults",
-        method: "GET",
-        params: leadId ? { leadId } : undefined,
-      }),
+    getInvoiceBillingDefaults: builder.query<
+      InvoiceBillingDefaults,
+      string | { leadId?: string; companyBrand?: InvoiceCompanyBrand } | void
+    >({
+      query: (arg) => {
+        const params: Record<string, string> = {};
+        if (typeof arg === "string" && arg) {
+          params.leadId = arg;
+        } else if (arg && typeof arg === "object") {
+          if (arg.leadId) params.leadId = arg.leadId;
+          if (arg.companyBrand) params.companyBrand = arg.companyBrand;
+        }
+        return {
+          url: "/api/common/invoices/billing-defaults",
+          method: "GET",
+          params: Object.keys(params).length > 0 ? params : undefined,
+        };
+      },
       transformResponse: (response: ApiResponse<InvoiceBillingDefaults> | InvoiceBillingDefaults) => {
         const d = (response as ApiResponse<InvoiceBillingDefaults>)?.data || (response as InvoiceBillingDefaults) || {};
         return {
+          companyBrand: d.companyBrand,
+          company: d.company,
+          companies: d.companies,
           billingAddress: d.billingAddress,
           recipientAddress: d.recipientAddress,
           bankDetails: d.bankDetails,
