@@ -39,6 +39,50 @@ type Props = {
   customerName?: string;
 };
 
+const LEAD_LIFECYCLE_VALUES = [
+  "initial_contact",
+  "requirements_gathered",
+  "proposal_sent",
+  "negotiation",
+  "deal_closed",
+  "payment_done",
+  "converted_to_po",
+  "sent_to_admin",
+  "released_to_plant",
+] as const;
+
+const POST_SALES_STAGES = new Set([
+  "drawings_received",
+  "bom_received",
+  "bom_review",
+  "material_check",
+  "production_planning",
+  "fabrication_started",
+  "quality_inspection",
+  "packing_bundling",
+  "shipper_prepared",
+  "ready_for_delivery",
+  "dispatched",
+  "delivered",
+]);
+
+function getProjectLifecycleStep(lifecycleStatus?: string | null, status?: string | null) {
+  const normalized = lifecycleStatus?.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (normalized) {
+    const idx = LEAD_LIFECYCLE_VALUES.indexOf(
+      normalized as (typeof LEAD_LIFECYCLE_VALUES)[number],
+    );
+    if (idx >= 0) return `Step ${idx + 1}/${LEAD_LIFECYCLE_VALUES.length}`;
+    if (POST_SALES_STAGES.has(normalized)) {
+      return `Step ${LEAD_LIFECYCLE_VALUES.length}/${LEAD_LIFECYCLE_VALUES.length}`;
+    }
+  }
+  if (status?.toLowerCase() === "completed") {
+    return `Step ${LEAD_LIFECYCLE_VALUES.length}/${LEAD_LIFECYCLE_VALUES.length}`;
+  }
+  return `Step 1/${LEAD_LIFECYCLE_VALUES.length}`;
+}
+
 export default function ProjectsTable({ customerId, projects = [], customerName }: Props) {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
@@ -52,7 +96,7 @@ export default function ProjectsTable({ customerId, projects = [], customerName 
         ? p.lifecycleStatus.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
         : "Initial Contact";
 
-      const step = p.status?.toLowerCase() === "completed" ? "Step 8/8" : "Step 4/8";
+      const step = getProjectLifecycleStep(p.lifecycleStatus, p.status);
 
       return {
         id: p.projectId || p.leadId,

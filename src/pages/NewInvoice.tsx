@@ -143,8 +143,29 @@ export default function NewInvoice() {
     }
   };
 
+  const [selectedBrand, setSelectedBrand] = useState<"SBD" | "SM" | undefined>(
+    undefined,
+  );
+  const [hasManualBrandSelection, setHasManualBrandSelection] = useState(false);
+
   // Live queries
-  const { data: billingDefaults } = useGetInvoiceBillingDefaultsQuery(activeLeadId || undefined);
+  const { data: billingDefaults } = useGetInvoiceBillingDefaultsQuery(
+    activeLeadId || selectedBrand
+      ? {
+          ...(activeLeadId ? { leadId: activeLeadId } : {}),
+          ...(selectedBrand ? { companyBrand: selectedBrand } : {}),
+        }
+      : undefined,
+  );
+
+  const companyBrand: "SBD" | "SM" =
+    selectedBrand ?? (billingDefaults?.companyBrand === "SM" ? "SM" : "SBD");
+
+  useEffect(() => {
+    if (!hasManualBrandSelection && billingDefaults?.companyBrand) {
+      setSelectedBrand(billingDefaults.companyBrand);
+    }
+  }, [hasManualBrandSelection, billingDefaults?.companyBrand]);
   const { data: approvedTaxData } = useGetLatestApprovedTaxByLeadQuery(activeLeadId, {
     skip: !activeLeadId,
   });
@@ -443,6 +464,7 @@ export default function NewInvoice() {
         tax: taxAmt,
         totalAmount: total,
         depositAmount: depositAmt,
+        companyBrand,
       };
 
       const res = await createInvoiceMutation(payload).unwrap();
@@ -498,7 +520,37 @@ export default function NewInvoice() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">New Invoice</h1>
         </div>
-        <div className="flex items-center gap-3 ml-auto">
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          <div
+            className="inline-flex items-center rounded-md border border-gray-200 bg-gray-100 p-0.5"
+            title="Switch invoice company brand"
+          >
+            {(
+              [
+                { value: "SBD", label: "Steel Building Depot" },
+                { value: "SM", label: "Storage Materials" },
+              ] as const
+            ).map((option) => {
+              const isActive = companyBrand === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    setHasManualBrandSelection(true);
+                    setSelectedBrand(option.value);
+                  }}
+                  className={`px-3 py-1.5 rounded text-xs font-medium transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-600 hover:text-gray-900"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
           <Button
             type="button"
             variant="outline"
@@ -530,8 +582,23 @@ export default function NewInvoice() {
         <div className="flex flex-col lg:flex-row justify-between gap-10 mb-12">
           {/* Left: Seller Organization Info */}
           <div className="space-y-4">
+            {billingDefaults?.company?.logoUrl && (
+              <div className="flex items-center gap-2">
+                <div className="flex items-center shrink-0">
+                  <img
+                    src={billingDefaults.company.logoUrl}
+                    alt={sellerAddress?.companyName || "Company Logo"}
+                    className="h-10 max-w-56 object-contain object-left"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="text-base font-bold text-gray-900 tracking-tight">
-              {sellerAddress?.companyName || "STEEL BUILDING DEPOT"}
+              {sellerAddress?.companyName ||
+                (companyBrand === "SM"
+                  ? "STORAGE MATERIALS"
+                  : "STEEL BUILDING DEPOT")}
             </div>
 
             <div className="text-sm text-gray-600 leading-relaxed space-y-0.5">
@@ -548,8 +615,18 @@ export default function NewInvoice() {
                   .join(", ")}
               </div>
               <div>{sellerAddress?.country || "United States"}</div>
-              <div>travis@storagematerials.com</div>
-              <div>www.storagematerials.com</div>
+              <div>
+                {billingDefaults?.company?.email ||
+                  (companyBrand === "SM"
+                    ? "travis@storagematerials.com"
+                    : "info@steelbuildingdepot.com")}
+              </div>
+              <div>
+                {billingDefaults?.company?.website ||
+                  (companyBrand === "SM"
+                    ? "www.storagematerials.com"
+                    : "www.steelbuildingdepot.com")}
+              </div>
             </div>
 
             <button

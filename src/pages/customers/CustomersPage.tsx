@@ -32,9 +32,7 @@ export default function CustomersPage() {
   }, [searchQuery]);
 
   // Customer stats (top cards)
-  const { data: customerStats } = useGetCustomerStatsQuery({
-    period: "month",
-  });
+  const { data: customerStats } = useGetCustomerStatsQuery();
 
   // Customer list query
   const { data: customerListData, isLoading: customersLoading } =
