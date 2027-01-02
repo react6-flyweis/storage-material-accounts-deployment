@@ -22,6 +22,7 @@ import {
   Tooltip,
 } from "recharts";
 import CalendarRangePickerModal from "@/components/common_components/CalendarRangePickerModal";
+import { getPageNumbers } from "@/lib/pagination";
 import ProjectSelectorDropdownModal from "@/components/common_components/ProjectSelectorDropdownModal";
 import {
   useGetCostVarianceSummaryQuery,
@@ -162,7 +163,11 @@ export default function CostVariancePage() {
   const { data: trendData, isLoading: isTrendLoading } =
     useGetCostVarianceTrendQuery(queryParams);
   const { data: detailsData, isLoading: isDetailsLoading } =
-    useGetCostVarianceDetailsQuery(queryParams);
+    useGetCostVarianceDetailsQuery({
+      ...queryParams,
+      page: currentPage,
+      limit: rowsPerPage,
+    });
 
   // Normalized live records
   const varianceRows: VarianceDetailRow[] = useMemo(() => {
@@ -382,18 +387,21 @@ export default function CostVariancePage() {
     return rows;
   }, [varianceRows, search, selectedProjectLabel, selectedStatus]);
 
-  const totalEntries = filteredRows.length;
-  const totalPages = Math.max(1, Math.ceil(totalEntries / rowsPerPage));
+  const totalEntries =
+    detailsData?.pagination?.total ?? detailsData?.total ?? filteredRows.length;
+  const totalPages =
+    detailsData?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / rowsPerPage));
   const validCurrentPage = Math.min(currentPage, totalPages);
 
-  const paginatedRows = useMemo(() => {
-    const startIndex = (validCurrentPage - 1) * rowsPerPage;
-    return filteredRows.slice(startIndex, startIndex + rowsPerPage);
-  }, [filteredRows, validCurrentPage, rowsPerPage]);
+  const paginatedRows = filteredRows;
 
   const startEntryIndex =
     totalEntries === 0 ? 0 : (validCurrentPage - 1) * rowsPerPage + 1;
-  const endEntryIndex = Math.min(validCurrentPage * rowsPerPage, totalEntries);
+  const endEntryIndex = Math.min(
+    (validCurrentPage - 1) * rowsPerPage + paginatedRows.length,
+    totalEntries,
+  );
 
   const handleExport = (type: "csv" | "excel" | "pdf") => {
     setIsExportOpen(false);
@@ -1122,74 +1130,25 @@ export default function CostVariancePage() {
             </button>
 
             {/* Pagination buttons */}
-            <button
-              type="button"
-              onClick={() => setCurrentPage(1)}
-              className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
-                validCurrentPage === 1
-                  ? "bg-[#1E40AF] text-white"
-                  : "text-[#64748B] hover:bg-[#F1F5F9]"
-              }`}
-            >
-              1
-            </button>
-
-            {totalPages >= 2 && (
-              <button
-                type="button"
-                onClick={() => setCurrentPage(2)}
-                className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
-                  validCurrentPage === 2
-                    ? "bg-[#1E40AF] text-white"
-                    : "text-[#64748B] hover:bg-[#F1F5F9]"
-                }`}
-              >
-                2
-              </button>
-            )}
-
-            {totalPages >= 3 && (
-              <button
-                type="button"
-                onClick={() => setCurrentPage(3)}
-                className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
-                  validCurrentPage === 3
-                    ? "bg-[#1E40AF] text-white"
-                    : "text-[#64748B] hover:bg-[#F1F5F9]"
-                }`}
-              >
-                3
-              </button>
-            )}
-
-            {totalPages >= 4 && (
-              <button
-                type="button"
-                onClick={() => setCurrentPage(4)}
-                className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
-                  validCurrentPage === 4
-                    ? "bg-[#1E40AF] text-white"
-                    : "text-[#64748B] hover:bg-[#F1F5F9]"
-                }`}
-              >
-                4
-              </button>
-            )}
-
-            {totalPages > 5 && <span className="px-1 text-[#94A3B8]">...</span>}
-
-            {totalPages >= 5 && (
-              <button
-                type="button"
-                onClick={() => setCurrentPage(totalPages)}
-                className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
-                  validCurrentPage === totalPages
-                    ? "bg-[#1E40AF] text-white"
-                    : "text-[#64748B] hover:bg-[#F1F5F9]"
-                }`}
-              >
-                {totalPages > 15 ? 15 : totalPages}
-              </button>
+            {getPageNumbers(validCurrentPage, totalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`dots-${idx}`} className="px-1 text-[#94A3B8] select-none">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={`page-${item}`}
+                  type="button"
+                  onClick={() => setCurrentPage(Number(item))}
+                  className={`w-7 h-7 rounded-md font-medium flex items-center justify-center transition-colors ${
+                    validCurrentPage === item
+                      ? "bg-[#1E40AF] text-white"
+                      : "text-[#64748B] hover:bg-[#F1F5F9]"
+                  }`}
+                >
+                  {item}
+                </button>
+              ),
             )}
 
             <button

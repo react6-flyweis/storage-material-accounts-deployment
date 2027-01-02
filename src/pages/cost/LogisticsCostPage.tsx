@@ -42,9 +42,40 @@ export interface LogisticsRecord {
 export const LogisticsCostPage: React.FC = () => {
   const navigate = useNavigate();
 
+  // Top Filter States
+  const [topSearch, setTopSearch] = useState("");
+  const [selectedCarrier, setSelectedCarrier] = useState("Carrier");
+  const [selectedDeliveryCompany, setSelectedDeliveryCompany] = useState("Delivery Company");
+  const [selectedProject, setSelectedProject] = useState("Project");
+  const [selectedStatus, setSelectedStatus] = useState("Status");
+  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState("Payment Status");
+
+  // Table Filter States
+  const [tableSearch, setTableSearch] = useState("");
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [tableDesignation, setTableDesignation] = useState("Designation");
+  const [tableProject, setTableProject] = useState("Project");
+  const [tableAmountRange, setTableAmountRange] = useState("$0.00 - $00");
+  const [tableSortBy, setTableSortBy] = useState("Sort By : Last 7 Days");
+  const [dateRangeText, setDateRangeText] = useState("dd/mm/yyyy - dd/mm/yyyy");
+
   // RTK Query endpoints
   const { data: summaryData, isLoading: isSummaryLoading } = useGetLogisticsSummaryQuery();
-  const { data: recordsData, isLoading: isRecordsLoading } = useGetLogisticsRecordsQuery();
+  const effectiveSearch = (tableSearch || topSearch).trim() || undefined;
+  const effectiveProject =
+    tableProject !== "Project"
+      ? tableProject
+      : selectedProject !== "Project"
+      ? selectedProject
+      : undefined;
+  const { data: recordsData, isLoading: isRecordsLoading } = useGetLogisticsRecordsQuery({
+    page: currentPage,
+    limit: rowsPerPage,
+    search: effectiveSearch,
+    project: effectiveProject,
+    status: selectedStatus !== "Status" ? selectedStatus : undefined,
+  });
   const { data: costFilters } = useGetCostFiltersQuery();
 
   // Normalized records from API
@@ -73,24 +104,6 @@ export const LogisticsCostPage: React.FC = () => {
       paymentStatus: (r.paymentStatus as "Paid" | "Unpaid" | "Pending") || "Pending",
     }));
   }, [recordsData]);
-
-  // Top Filter States
-  const [topSearch, setTopSearch] = useState("");
-  const [selectedCarrier, setSelectedCarrier] = useState("Carrier");
-  const [selectedDeliveryCompany, setSelectedDeliveryCompany] = useState("Delivery Company");
-  const [selectedProject, setSelectedProject] = useState("Project");
-  const [selectedStatus, setSelectedStatus] = useState("Status");
-  const [selectedPaymentStatus, setSelectedPaymentStatus] = useState("Payment Status");
-
-  // Table Filter States
-  const [tableSearch, setTableSearch] = useState("");
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [tableDesignation, setTableDesignation] = useState("Designation");
-  const [tableProject, setTableProject] = useState("Project");
-  const [tableAmountRange, setTableAmountRange] = useState("$0.00 - $00");
-  const [tableSortBy, setTableSortBy] = useState("Sort By : Last 7 Days");
-  const [dateRangeText, setDateRangeText] = useState("dd/mm/yyyy - dd/mm/yyyy");
 
   // Modals & Popovers
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
@@ -201,11 +214,14 @@ export const LogisticsCostPage: React.FC = () => {
   ]);
 
   // Pagination calculation
-  const totalEntries = filteredRecords.length;
-  const totalPages = Math.max(1, Math.ceil(totalEntries / rowsPerPage));
+  const totalEntries =
+    recordsData?.pagination?.total ?? recordsData?.total ?? filteredRecords.length;
+  const totalPages =
+    recordsData?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / rowsPerPage));
   const startIndex = (currentPage - 1) * rowsPerPage;
-  const endIndex = Math.min(startIndex + rowsPerPage, totalEntries);
-  const currentRows = filteredRecords.slice(startIndex, endIndex);
+  const endIndex = Math.min(startIndex + filteredRecords.length, totalEntries);
+  const currentRows = filteredRecords;
 
   const handleOpenDetail = (record: LogisticsRecord) => {
     const detailRecord: LogisticsDetailRecord = {
@@ -395,7 +411,10 @@ export const LogisticsCostPage: React.FC = () => {
           <input
             type="text"
             value={topSearch}
-            onChange={(e) => setTopSearch(e.target.value)}
+            onChange={(e) => {
+              setTopSearch(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search by Freight ID, Load ID, Delivery ID, Project, Carrier"
             className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg placeholder-slate-400 text-slate-700 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:bg-white transition-all"
           />
@@ -477,6 +496,7 @@ export const LogisticsCostPage: React.FC = () => {
                     key={opt}
                     onClick={() => {
                       setSelectedProject(opt);
+                      setCurrentPage(1);
                       setOpenDropdown(null);
                     }}
                     className={`px-3 py-1.5 cursor-pointer hover:bg-slate-50 truncate ${

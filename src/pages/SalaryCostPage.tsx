@@ -22,6 +22,7 @@ import CalendarRangePickerModal from "@/components/common_components/CalendarRan
 import type { SalaryEntry } from "@/components/cost/AddSalaryEntryModal";
 import DeleteConfirmModal from "@/components/cost/DeleteConfirmModal";
 import SuccessModal from "@/components/common_components/SuccessModal";
+import { getPageNumbers } from "@/lib/pagination";
 import SalaryDetailModal from "@/components/cost/SalaryDetailModal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CostStatCard } from "@/components/cost/CostStatCard";
@@ -329,14 +330,13 @@ export const SalaryCostPage: React.FC = () => {
     sortOrder,
   ]);
 
-  const totalEntries = filteredData.length;
-  const totalPages = Math.max(1, Math.ceil(totalEntries / rowsPerPage));
+  const totalEntries =
+    recordsData?.pagination?.total ?? recordsData?.total ?? filteredData.length;
+  const totalPages =
+    recordsData?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / rowsPerPage));
 
-  const displayRows = useMemo(() => {
-    const activeDataPage = currentPage > totalPages ? 1 : currentPage;
-    const start = (activeDataPage - 1) * rowsPerPage;
-    return filteredData.slice(start, start + rowsPerPage);
-  }, [filteredData, currentPage, totalPages, rowsPerPage]);
+  const displayRows = filteredData;
 
   const handleExport = (type: string) => {
     setIsExportMenuOpen(false);
@@ -851,9 +851,9 @@ export const SalaryCostPage: React.FC = () => {
         {/* Pagination Footer */}
         <div className="px-4 sm:px-5 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs text-slate-500 font-normal">
-            Showing {Math.min(1, totalEntries)} to{" "}
-            {Math.min(displayRows.length, totalEntries)} of {totalEntries}{" "}
-            entries
+            Showing {totalEntries === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to{" "}
+            {Math.min((currentPage - 1) * rowsPerPage + displayRows.length, totalEntries)} of{" "}
+            {totalEntries} entries
           </div>
 
           {/* Pagination Controls */}
@@ -868,42 +868,32 @@ export const SalaryCostPage: React.FC = () => {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {[1, 2, 3, 4].map((page) => {
-              const isCurrent = page === currentPage;
-              return (
+            {getPageNumbers(currentPage, totalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`dots-${idx}`} className="px-1 text-slate-400 select-none">
+                  ...
+                </span>
+              ) : (
                 <button
-                  key={`page-${page}`}
+                  key={`page-${item}`}
                   type="button"
-                  onClick={() => setCurrentPage(page)}
+                  onClick={() => setCurrentPage(Number(item))}
                   className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                    isCurrent
+                    item === currentPage
                       ? "bg-[#1D51A4] text-white font-bold shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 font-medium"
                   }`}
                 >
-                  {page}
+                  {item}
                 </button>
-              );
-            })}
-
-            <span className="px-1 text-slate-400">...</span>
+              ),
+            )}
 
             <button
               type="button"
-              onClick={() => setCurrentPage(15)}
-              className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                currentPage === 15
-                  ? "bg-[#1D51A4] text-white font-bold shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 font-medium"
-              }`}
-            >
-              15
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.min(15, p + 1))}
-              className="p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
               aria-label="Next page"
             >
               <ChevronRight className="w-4 h-4" />

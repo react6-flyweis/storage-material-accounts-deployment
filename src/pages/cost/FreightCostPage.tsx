@@ -29,6 +29,7 @@ import {
 } from "recharts";
 import CalendarRangePickerModal from "@/components/common_components/CalendarRangePickerModal";
 import SuccessModal from "@/components/common_components/SuccessModal";
+import { getPageNumbers } from "@/lib/pagination";
 import FreightDetailModal from "@/components/cost/FreightDetailModal";
 import type {
   CarrierCostItem,
@@ -207,6 +208,12 @@ export const FreightCostPage: React.FC = () => {
     }
     return [];
   }, [recordsApi]);
+
+  const totalEntries =
+    recordsApi?.pagination?.total ?? recordsApi?.total ?? displayRows.length;
+  const totalPages =
+    recordsApi?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / rowsPerPage));
 
   const handleExport = (type: string) => {
     setIsExportMenuOpen(false);
@@ -935,7 +942,9 @@ export const FreightCostPage: React.FC = () => {
         {/* Table Pagination */}
         <div className="px-4 sm:px-5 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs text-slate-500 font-normal">
-            Showing 1 to {displayRows.length} of 16 entries
+            Showing {totalEntries === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to{" "}
+            {Math.min((currentPage - 1) * rowsPerPage + displayRows.length, totalEntries)} of{" "}
+            {totalEntries} entries
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
@@ -948,48 +957,32 @@ export const FreightCostPage: React.FC = () => {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {[1, 2, 3].map((page) => (
-              <button
-                key={`page-${page}`}
-                type="button"
-                onClick={() => setCurrentPage(page)}
-                className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                  page === currentPage
-                    ? "bg-[#1D51A4] text-white font-bold shadow-xs"
-                    : "text-slate-600 hover:bg-slate-100 font-medium"
-                }`}
-              >
-                {page}
-              </button>
-            ))}
-
-            {/* Current Active Page 4 as seen in screenshot */}
-            <button
-              type="button"
-              onClick={() => setCurrentPage(4)}
-              className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                currentPage === 4
-                  ? "bg-[#1D51A4] text-white font-bold shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 font-medium"
-              }`}
-            >
-              4
-            </button>
-
-            <span className="px-1 text-slate-400">...</span>
+            {getPageNumbers(currentPage, totalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`dots-${idx}`} className="px-1 text-slate-400 select-none">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={`page-${item}`}
+                  type="button"
+                  onClick={() => setCurrentPage(Number(item))}
+                  className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
+                    item === currentPage
+                      ? "bg-[#1D51A4] text-white font-bold shadow-xs"
+                      : "text-slate-600 hover:bg-slate-100 font-medium"
+                  }`}
+                >
+                  {item}
+                </button>
+              ),
+            )}
 
             <button
               type="button"
-              onClick={() => setCurrentPage(15)}
-              className="w-6 h-6 rounded-full text-xs text-slate-600 hover:bg-slate-100 font-medium transition-colors flex items-center justify-center cursor-pointer"
-            >
-              15
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.min(15, p + 1))}
-              className="p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

@@ -80,8 +80,12 @@ export const FutureIncomeExpenseAnalysisPage: React.FC = () => {
   });
 
   // RTK Query hooks
+  const itemsPerPage = 10;
   const { data: summaryData, isLoading: isSummaryLoading } = useGetFutureSummaryQuery();
-  const { data: recordsData, isLoading: isRecordsLoading } = useGetFutureRecordsQuery();
+  const { data: recordsData, isLoading: isRecordsLoading } = useGetFutureRecordsQuery({
+    page: currentPage,
+    limit: itemsPerPage,
+  });
 
   // Top 5 KPI Cards
   const kpis = useMemo(() => [
@@ -204,14 +208,13 @@ export const FutureIncomeExpenseAnalysisPage: React.FC = () => {
     return result;
   }, [projectForecastItems, amountRange, sortBy, marginSortDirection]);
 
-  const itemsPerPage = 10;
-  const totalEntries = filteredProjects.length;
-  const totalPages = Math.max(1, Math.ceil(totalEntries / itemsPerPage));
+  const totalEntries =
+    recordsData?.pagination?.total ?? recordsData?.total ?? filteredProjects.length;
+  const totalPages =
+    recordsData?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / itemsPerPage));
 
-  const paginatedProjects = useMemo(() => {
-    const start = (currentPage - 1) * itemsPerPage;
-    return filteredProjects.slice(start, start + itemsPerPage);
-  }, [filteredProjects, currentPage, itemsPerPage]);
+  const paginatedProjects = filteredProjects;
 
   const handleExport = (type: string) => {
     setIsExportMenuOpen(false);
@@ -708,6 +711,7 @@ export const FutureIncomeExpenseAnalysisPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setAmountRange(amt);
+                        setCurrentPage(1);
                         setIsAmountRangeOpen(false);
                       }}
                       className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
@@ -744,6 +748,7 @@ export const FutureIncomeExpenseAnalysisPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setSortBy(s);
+                        setCurrentPage(1);
                         setIsSortByOpen(false);
                       }}
                       className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50 cursor-pointer"
@@ -839,8 +844,9 @@ export const FutureIncomeExpenseAnalysisPage: React.FC = () => {
         {/* Table Footer with Pagination */}
         <div className="p-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500 bg-white">
           <span>
-            Showing {filteredProjects.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to{" "}
-            {Math.min(currentPage * itemsPerPage, totalEntries)} of {totalEntries} entries
+            Showing {totalEntries === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to{" "}
+            {Math.min((currentPage - 1) * itemsPerPage + paginatedProjects.length, totalEntries)} of{" "}
+            {totalEntries} entries
           </span>
 
           <div className="flex items-center gap-1.5 self-center sm:self-auto">

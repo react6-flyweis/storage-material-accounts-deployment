@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import CalendarRangePickerModal from "@/components/common_components/CalendarRangePickerModal";
 import SuccessModal from "@/components/common_components/SuccessModal";
+import { getPageNumbers } from "@/lib/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CostStatCard } from "@/components/cost/CostStatCard";
 import {
@@ -156,7 +157,10 @@ export const MiscellaneousCostPage: React.FC = () => {
 
   const filteredExpenseData = effectiveExpenseData;
 
-  const table2Total = recordsApi?.total ?? effectiveExpenseData.length;
+  const table2Total =
+    recordsApi?.pagination?.total ??
+    recordsApi?.total ??
+    effectiveExpenseData.length;
   const table2TotalPages =
     recordsApi?.pagination?.totalPages ??
     Math.max(1, Math.ceil(table2Total / table2RowsPerPage));
@@ -755,39 +759,25 @@ export const MiscellaneousCostPage: React.FC = () => {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {Array.from({ length: Math.min(5, table1TotalPages) }, (_, idx) => {
-              const page = idx + 1;
-              return (
+            {getPageNumbers(table1Page, table1TotalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`t1-dots-${idx}`} className="px-1 text-slate-400 select-none">
+                  ...
+                </span>
+              ) : (
                 <button
-                  key={`t1-p-${page}`}
+                  key={`t1-p-${item}`}
                   type="button"
-                  onClick={() => setTable1Page(page)}
+                  onClick={() => setTable1Page(Number(item))}
                   className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                    page === table1Page
+                    item === table1Page
                       ? "bg-[#1D51A4] text-white font-bold shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 font-medium"
                   }`}
                 >
-                  {page}
+                  {item}
                 </button>
-              );
-            })}
-
-            {table1TotalPages > 5 && (
-              <>
-                <span className="px-1 text-slate-400">...</span>
-                <button
-                  type="button"
-                  onClick={() => setTable1Page(table1TotalPages)}
-                  className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                    table1Page === table1TotalPages
-                      ? "bg-[#1D51A4] text-white font-bold shadow-xs"
-                      : "text-slate-600 hover:bg-slate-100 font-medium"
-                  }`}
-                >
-                  {table1TotalPages}
-                </button>
-              </>
+              ),
             )}
 
             <button
@@ -1054,39 +1044,25 @@ export const MiscellaneousCostPage: React.FC = () => {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {Array.from({ length: Math.min(5, table2TotalPages) }, (_, idx) => {
-              const page = idx + 1;
-              return (
+            {getPageNumbers(table2Page, table2TotalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`t2-dots-${idx}`} className="px-1 text-slate-400 select-none">
+                  ...
+                </span>
+              ) : (
                 <button
-                  key={`t2-p-${page}`}
+                  key={`t2-p-${item}`}
                   type="button"
-                  onClick={() => setTable2Page(page)}
+                  onClick={() => setTable2Page(Number(item))}
                   className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                    page === table2Page
+                    item === table2Page
                       ? "bg-[#1D51A4] text-white font-bold shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 font-medium"
                   }`}
                 >
-                  {page}
+                  {item}
                 </button>
-              );
-            })}
-
-            {table2TotalPages > 5 && (
-              <>
-                <span className="px-1 text-slate-400">...</span>
-                <button
-                  type="button"
-                  onClick={() => setTable2Page(table2TotalPages)}
-                  className={`w-6 h-6 rounded-full text-xs transition-colors flex items-center justify-center cursor-pointer ${
-                    table2Page === table2TotalPages
-                      ? "bg-[#1D51A4] text-white font-bold shadow-xs"
-                      : "text-slate-600 hover:bg-slate-100 font-medium"
-                  }`}
-                >
-                  {table2TotalPages}
-                </button>
-              </>
+              ),
             )}
 
             <button

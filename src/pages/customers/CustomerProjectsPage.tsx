@@ -280,10 +280,9 @@ export default function CustomerProjectsPage() {
   // Checkbox selection state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  // Pagination state: Default page 4 as shown in the screenshot
-  const [currentPage, setCurrentPage] = useState(4);
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
-  const totalDisplayPages = 15;
 
   // Stat cards data (matching the screenshot)
   const stats = [
@@ -359,28 +358,17 @@ export default function CustomerProjectsPage() {
     return result;
   }, [searchTerm, statusFilter, stageFilter, sortField, sortDirection]);
 
-  // Current page projects: on page 4, display the 4 projects from page 4
-  const visibleProjects = useMemo(() => {
-    // If filtered or searched, use standard slice
-    if (searchTerm || statusFilter !== "all" || stageFilter !== "all") {
-      const start = (Math.max(1, currentPage) - 1) * rowsPerPage;
-      return filteredAndSortedProjects.slice(start, start + rowsPerPage);
-    }
+  const totalDisplayPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedProjects.length / rowsPerPage)
+  );
+  const validCurrentPage = Math.min(currentPage, totalDisplayPages);
 
-    // Default pagination: Page 4 contains the exact 4 items from the image
-    if (currentPage === 4) {
-      return ALL_PROJECTS_DATA.filter((p) => p.id.startsWith("p4"));
-    } else if (currentPage === 1) {
-      return ALL_PROJECTS_DATA.filter((p) => p.id.startsWith("p1"));
-    } else if (currentPage === 2) {
-      return ALL_PROJECTS_DATA.filter((p) => p.id.startsWith("p2"));
-    } else if (currentPage === 3) {
-      return ALL_PROJECTS_DATA.filter((p) => p.id.startsWith("p3"));
-    } else {
-      // Fallback for pages 5..15: show page 4 items
-      return ALL_PROJECTS_DATA.filter((p) => p.id.startsWith("p4"));
-    }
-  }, [filteredAndSortedProjects, currentPage, rowsPerPage, searchTerm, statusFilter, stageFilter]);
+  // Current page projects
+  const visibleProjects = useMemo(() => {
+    const start = (Math.max(1, validCurrentPage) - 1) * rowsPerPage;
+    return filteredAndSortedProjects.slice(start, start + rowsPerPage);
+  }, [filteredAndSortedProjects, validCurrentPage, rowsPerPage]);
 
   // Checkbox handlers
   const allCurrentSelected =
@@ -523,7 +511,7 @@ export default function CustomerProjectsPage() {
         );
       }
 
-      const isCurrent = page === currentPage;
+      const isCurrent = page === validCurrentPage;
       return (
         <button
           key={`page-${page}`}
@@ -897,8 +885,8 @@ export default function CustomerProjectsPage() {
         <div className="flex items-center gap-1.5 text-xs">
           <button
             type="button"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={validCurrentPage <= 1}
+            onClick={() => setCurrentPage((p) => Math.max(1, Math.min(p, totalDisplayPages) - 1))}
             className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             aria-label="Previous page"
           >
@@ -909,7 +897,7 @@ export default function CustomerProjectsPage() {
 
           <button
             type="button"
-            disabled={currentPage === totalDisplayPages}
+            disabled={validCurrentPage >= totalDisplayPages}
             onClick={() => setCurrentPage((p) => Math.min(totalDisplayPages, p + 1))}
             className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             aria-label="Next page"
