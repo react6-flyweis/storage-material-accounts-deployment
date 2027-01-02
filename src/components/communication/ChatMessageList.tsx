@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import {
   Loader2,
   MessageCircle,
@@ -17,6 +17,9 @@ interface ChatMessageListProps {
   currentUserName?: string;
   currentUserRole?: string;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
+  hasMoreOlder?: boolean;
+  isLoadingOlder?: boolean;
+  onLoadOlder?: () => void;
 }
 
 export const ChatMessageList: React.FC<ChatMessageListProps> = ({
@@ -25,9 +28,45 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
   currentUserId,
   currentUserName,
   messagesEndRef,
+  hasMoreOlder = false,
+  isLoadingOlder = false,
+  onLoadOlder,
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const prevScrollHeightRef = useRef<number>(0);
+  const prevScrollTopRef = useRef<number>(0);
+  const shouldPreserveScrollRef = useRef<boolean>(false);
+
+  const handleScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el || !onLoadOlder || !hasMoreOlder || isLoadingOlder || isLoadingHistory) {
+      return;
+    }
+    if (el.scrollTop <= 80) {
+      prevScrollHeightRef.current = el.scrollHeight;
+      prevScrollTopRef.current = el.scrollTop;
+      shouldPreserveScrollRef.current = true;
+      onLoadOlder();
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!shouldPreserveScrollRef.current || isLoadingOlder) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const heightDiff = el.scrollHeight - prevScrollHeightRef.current;
+    if (heightDiff > 0) {
+      el.scrollTop = prevScrollTopRef.current + heightDiff;
+    }
+    shouldPreserveScrollRef.current = false;
+  }, [messages, isLoadingOlder]);
+
   return (
-    <div className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4">
+    <div
+      ref={scrollContainerRef}
+      onScroll={handleScroll}
+      className="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4"
+    >
       {isLoadingHistory ? (
         <div className="flex flex-col items-center justify-center h-full text-xs text-gray-400">
           <Loader2 className="animate-spin h-6 w-6 text-blue-500 mb-2" />
@@ -44,7 +83,14 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
           </p>
         </div>
       ) : (
-        messages.map((msg, index) => {
+        <>
+          {isLoadingOlder && (
+            <div className="flex items-center justify-center py-2 text-xs text-slate-400 gap-2">
+              <Loader2 className="animate-spin h-4 w-4 text-blue-500" />
+              <span>Loading older messages...</span>
+            </div>
+          )}
+          {messages.map((msg, index) => {
           const isCustomerChat = msg.channelType === "customer";
           const isCustomerMsg = isCustomerChat && msg.senderType === "customer";
 
@@ -198,7 +244,8 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
               </div>
             </React.Fragment>
           );
-        })
+        })}
+        </>
       )}
       <div ref={messagesEndRef} />
     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAppSelector, useAppDispatch } from "@/redux/hooks";
 import { useSocket } from "@/context/useSocket";
@@ -6,13 +6,16 @@ import {
   useGetUsersQuery,
   useGetConversationsQuery,
   useGetDirectMessagesQuery,
+  useLazyGetDirectMessagesQuery,
   useGetGroupMessagesQuery,
+  useLazyGetGroupMessagesQuery,
   useGetGroupDetailsQuery,
   teamChatApi,
 } from "@/redux/api/teamChatApi";
 import {
   useGetCustomerDirectConversationsQuery,
   useGetCustomerDirectMessagesQuery,
+  useLazyGetCustomerDirectMessagesQuery,
   useSendCustomerDirectMessageMutation,
   customerDirectChatApi,
 } from "@/redux/api/customerDirectChatApi";
@@ -69,10 +72,15 @@ export const CommunicationView: React.FC = () => {
 
   // Real-time local message list & typing users map
   const [liveMessages, setLiveMessages] = useState<TeamMessage[]>([]);
+  const [olderMessages, setOlderMessages] = useState<TeamMessage[]>([]);
+  const [olderPage, setOlderPage] = useState(1);
+  const [hasMoreOverride, setHasMoreOverride] = useState<boolean | null>(null);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Record<string, { isTyping: boolean; name: string }>>({});
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextAutoScrollRef = useRef(false);
 
   // Queries - Team chat
   const { data: usersData, isLoading: isLoadingUsers } = useGetUsersQuery();
@@ -152,12 +160,160 @@ export const CommunicationView: React.FC = () => {
     { skip: !isCustomerActive }
   );
 
+  const [triggerDirectMessages] = useLazyGetDirectMessagesQuery();
+  const [triggerGroupMessages] = useLazyGetGroupMessagesQuery();
+  const [triggerCustomerMessages] = useLazyGetCustomerDirectMessagesQuery();
+
   const {
     data: groupDetails,
     isLoading: isLoadingGroupDetails,
   } = useGetGroupDetailsQuery(activeChat?.id || "", { skip: !isGroupActive });
 
-  // Merge historical messages with live socket messages
+  const mapCustomerMessage = useCallback(
+    (m: CustomerDirectMessage): TeamMessage => {
+      const isMsgFromMe = Boolean(
+        (m.senderId && currentUser?._id && m.senderId === currentUser._id) ||
+          (m.senderName &&
+            currentUser?.name &&
+            m.senderName.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
+      );
+
+      const senderRole =
+        m.senderType === "customer"
+          ? "Customer"
+          : m.senderType === "admin"
+          ? "Admin"
+          : isMsgFromMe
+          ? currentUser?.role || "Accounts"
+          : "Other Staff";
+
+      const senderName =
+        m.senderName ||
+        (m.senderType === "customer"
+          ? activeChat?.name || "Customer"
+          : isMsgFromMe
+          ? currentUser?.name || "You"
+          : m.senderType === "admin"
+          ? "Admin"
+          : "Staff Colleague");
+
+      return {
+        _id: m._id || m.messageId || `cmsg-${m.createdAt}-${Math.random()}`,
+        channelType: "customer",
+        customerId: m.customerId,
+        senderType: m.senderType,
+        senderId:
+          m.senderId ||
+          (m.senderType === "customer"
+            ? m.customerId
+            : isMsgFromMe
+            ? currentUser?._id || "accounts"
+            : "other-staff"),
+        senderName,
+        senderRole,
+        content: m.content,
+        createdAt: m.createdAt,
+        updatedAt: m.updatedAt,
+        isReadByCustomer: m.isReadByCustomer,
+        isReadByStaff: m.isReadByStaff,
+      };
+    },
+    [activeChat?.name, currentUser?._id, currentUser?.name, currentUser?.role]
+  );
+
+  // Reset infinite-scroll pagination state when switching chats
+  useEffect(() => {
+    setOlderMessages([]);
+    setOlderPage(1);
+    setHasMoreOverride(null);
+    setIsLoadingOlder(false);
+    skipNextAutoScrollRef.current = false;
+  }, [activeChat?.id, activeChat?.type]);
+
+  const hasMoreOlder = useMemo(() => {
+    if (hasMoreOverride !== null) return hasMoreOverride;
+    if (isDirectActive) {
+      return Boolean(
+        directHistoryData?.hasMore ??
+          ((directHistoryData?.messages?.length ?? 0) >= 50)
+      );
+    }
+    if (isGroupActive) {
+      return Boolean(
+        groupHistoryData?.hasMore ??
+          ((groupHistoryData?.messages?.length ?? 0) >= 50)
+      );
+    }
+    if (isCustomerActive) {
+      return (customerMessagesData?.length ?? 0) >= 50;
+    }
+    return false;
+  }, [
+    hasMoreOverride,
+    isDirectActive,
+    isGroupActive,
+    isCustomerActive,
+    directHistoryData,
+    groupHistoryData,
+    customerMessagesData,
+  ]);
+
+  const handleLoadOlder = useCallback(async () => {
+    if (!activeChat || isLoadingOlder || !hasMoreOlder) return;
+
+    const nextPage = olderPage + 1;
+    setIsLoadingOlder(true);
+
+    try {
+      if (activeChat.type === "direct") {
+        const res = await triggerDirectMessages({
+          userId: activeChat.id,
+          page: nextPage,
+          limit: 50,
+        }).unwrap();
+        skipNextAutoScrollRef.current = true;
+        setOlderMessages((prev) => [...res.messages, ...prev]);
+        setHasMoreOverride(Boolean(res.hasMore && res.messages.length > 0));
+        setOlderPage(nextPage);
+      } else if (activeChat.type === "group") {
+        const res = await triggerGroupMessages({
+          groupId: activeChat.id,
+          page: nextPage,
+          limit: 50,
+        }).unwrap();
+        skipNextAutoScrollRef.current = true;
+        setOlderMessages((prev) => [...res.messages, ...prev]);
+        setHasMoreOverride(Boolean(res.hasMore && res.messages.length > 0));
+        setOlderPage(nextPage);
+      } else if (activeChat.type === "customer") {
+        const res = await triggerCustomerMessages({
+          customerId: activeChat.id,
+          page: nextPage,
+          limit: 50,
+        }).unwrap();
+        const mapped = res.map(mapCustomerMessage);
+        skipNextAutoScrollRef.current = true;
+        setOlderMessages((prev) => [...mapped, ...prev]);
+        setHasMoreOverride(res.length >= 50);
+        setOlderPage(nextPage);
+      }
+    } catch (err) {
+      console.error("[CommunicationView] Failed to load older messages:", err);
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }, [
+    activeChat,
+    isLoadingOlder,
+    hasMoreOlder,
+    olderPage,
+    triggerDirectMessages,
+    triggerGroupMessages,
+    triggerCustomerMessages,
+    mapCustomerMessage,
+  ]);
+
+  // Merge historical messages with older pages and live socket messages
   const displayedMessages = useMemo(() => {
     let history: TeamMessage[] = [];
     if (isDirectActive) {
@@ -165,57 +321,11 @@ export const CommunicationView: React.FC = () => {
     } else if (isGroupActive) {
       history = groupHistoryData?.messages || [];
     } else if (isCustomerActive) {
-      history = (customerMessagesData || []).map((m): TeamMessage => {
-        const isMsgFromMe = Boolean(
-          (m.senderId && currentUser?._id && m.senderId === currentUser._id) ||
-          (m.senderName &&
-            currentUser?.name &&
-            m.senderName.trim().toLowerCase() === currentUser.name.trim().toLowerCase())
-        );
-
-        const senderRole =
-          m.senderType === "customer"
-            ? "Customer"
-            : m.senderType === "admin"
-            ? "Admin"
-            : isMsgFromMe
-            ? currentUser?.role || "Accounts"
-            : "Other Staff";
-
-        const senderName =
-          m.senderName ||
-          (m.senderType === "customer"
-            ? activeChat?.name || "Customer"
-            : isMsgFromMe
-            ? currentUser?.name || "You"
-            : m.senderType === "admin"
-            ? "Admin"
-            : "Staff Colleague");
-
-        return {
-          _id: m._id || m.messageId || `cmsg-${m.createdAt}-${Math.random()}`,
-          channelType: "customer",
-          customerId: m.customerId,
-          senderType: m.senderType,
-          senderId:
-            m.senderId ||
-            (m.senderType === "customer"
-              ? m.customerId
-              : isMsgFromMe
-              ? currentUser?._id || "accounts"
-              : "other-staff"),
-          senderName,
-          senderRole,
-          content: m.content,
-          createdAt: m.createdAt,
-          updatedAt: m.updatedAt,
-          isReadByCustomer: m.isReadByCustomer,
-          isReadByStaff: m.isReadByStaff,
-        };
-      });
+      history = (customerMessagesData || []).map(mapCustomerMessage);
     }
 
     const map = new Map<string, TeamMessage>();
+    olderMessages.forEach((m) => map.set(m._id, m));
     history.forEach((m) => map.set(m._id, m));
     liveMessages.forEach((m) => {
       const existingTempKey = Array.from(map.keys()).find(
@@ -240,11 +350,9 @@ export const CommunicationView: React.FC = () => {
     directHistoryData,
     groupHistoryData,
     customerMessagesData,
+    olderMessages,
     liveMessages,
-    activeChat?.name,
-    currentUser?._id,
-    currentUser?.name,
-    currentUser?.role,
+    mapCustomerMessage,
   ]);
 
   // Auto scroll to bottom
@@ -257,6 +365,10 @@ export const CommunicationView: React.FC = () => {
   }, [activeChat?.id]);
 
   useEffect(() => {
+    if (skipNextAutoScrollRef.current) {
+      skipNextAutoScrollRef.current = false;
+      return;
+    }
     scrollToBottom("smooth");
   }, [displayedMessages]);
 
@@ -666,6 +778,9 @@ export const CommunicationView: React.FC = () => {
               currentUserName={currentUser?.name}
               currentUserRole={currentUser?.role}
               messagesEndRef={messagesEndRef}
+              hasMoreOlder={hasMoreOlder}
+              isLoadingOlder={isLoadingOlder}
+              onLoadOlder={handleLoadOlder}
             />
 
             <ChatInputBar

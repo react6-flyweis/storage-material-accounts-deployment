@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import CalendarRangePickerModal from "@/components/common_components/CalendarRangePickerModal";
+import { getPageNumbers } from "@/lib/pagination";
 import SuccessModal from "@/components/common_components/SuccessModal";
 import {
   useGetRentSummaryQuery,
@@ -48,9 +49,19 @@ export interface ActiveRentalProperty {
 export const RentCostPage: React.FC = () => {
   const navigate = useNavigate();
 
+  // Active properties table pagination & search
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [isRowsPerPageOpen, setIsRowsPerPageOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+
   // RTK Query endpoints
   const { data: summaryData, isLoading: isSummaryLoading } = useGetRentSummaryQuery();
-  const { data: recordsData, isLoading: isRecordsLoading } = useGetRentRecordsQuery();
+  const { data: recordsData, isLoading: isRecordsLoading } = useGetRentRecordsQuery({
+    page: currentPage,
+    limit: rowsPerPage,
+    search: searchTerm.trim() || undefined,
+  });
   const [markRentPaidApi] = useMarkRentPaidMutation();
 
   // Local paid tracking & action state
@@ -130,12 +141,6 @@ export const RentCostPage: React.FC = () => {
   const [isActiveAmountOpen, setIsActiveAmountOpen] = useState(false);
   const [activeSort, setActiveSort] = useState("Last 7 Days");
   const [isActiveSortOpen, setIsActiveSortOpen] = useState(false);
-
-  // Active properties table pagination & search
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [isRowsPerPageOpen, setIsRowsPerPageOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(4); // Match screenshot: page 4 highlighted, total 16 entries
 
   // Sort states for active rental properties
   const [propertySortField, setPropertySortField] = useState<string>("property");
@@ -217,7 +222,13 @@ export const RentCostPage: React.FC = () => {
     });
   }, [activeProperties, searchTerm]);
 
-  const totalEntries = filteredActiveProperties.length;
+  const totalEntries =
+    recordsData?.pagination?.total ??
+    recordsData?.total ??
+    filteredActiveProperties.length;
+  const totalPages =
+    recordsData?.pagination?.totalPages ??
+    Math.max(1, Math.ceil(totalEntries / rowsPerPage));
 
   const sortedActiveProperties = useMemo(() => {
     const sorted = [...filteredActiveProperties];
@@ -720,6 +731,7 @@ export const RentCostPage: React.FC = () => {
                       type="button"
                       onClick={() => {
                         setRowsPerPage(num);
+                        setCurrentPage(1);
                         setIsRowsPerPageOpen(false);
                       }}
                       className="w-full text-left px-3 py-1 hover:bg-slate-50 text-slate-700 font-medium"
@@ -739,7 +751,10 @@ export const RentCostPage: React.FC = () => {
             <input
               type="text"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search"
               className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 transition-colors"
             />
@@ -854,10 +869,12 @@ export const RentCostPage: React.FC = () => {
           </table>
         </div>
 
-        {/* Pagination Footer matching screenshot */}
+        {/* Pagination Footer */}
         <div className="px-4 sm:px-6 py-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs text-slate-500 font-normal">
-            Showing 1 to 10 of {totalEntries} entries
+            Showing {totalEntries === 0 ? 0 : (currentPage - 1) * rowsPerPage + 1} to{" "}
+            {Math.min((currentPage - 1) * rowsPerPage + sortedActiveProperties.length, totalEntries)} of{" "}
+            {totalEntries} entries
           </div>
 
           <div className="flex items-center gap-1.5 text-xs">
@@ -870,51 +887,31 @@ export const RentCostPage: React.FC = () => {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {[1, 2, 3].map((page) => (
-              <button
-                key={`page-${page}`}
-                type="button"
-                onClick={() => setCurrentPage(page)}
-                className={`w-7 h-7 rounded-full flex items-center justify-center font-medium transition-colors cursor-pointer ${
-                  page === currentPage
-                    ? "bg-[#1D51A4] text-white font-bold"
-                    : "text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                {page}
-              </button>
-            ))}
+            {getPageNumbers(currentPage, totalPages).map((item, idx) =>
+              item === "..." ? (
+                <span key={`dots-${idx}`} className="px-1 text-slate-400 text-xs select-none">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={`page-${item}`}
+                  type="button"
+                  onClick={() => setCurrentPage(Number(item))}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center font-medium transition-colors cursor-pointer ${
+                    item === currentPage
+                      ? "bg-[#1D51A4] text-white font-bold"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {item}
+                </button>
+              ),
+            )}
 
             <button
               type="button"
-              onClick={() => setCurrentPage(4)}
-              className={`w-7 h-7 rounded-full flex items-center justify-center font-medium transition-colors cursor-pointer ${
-                currentPage === 4
-                  ? "bg-[#1D51A4] text-white font-bold"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              4
-            </button>
-
-            <span className="px-1 text-slate-400 text-xs">...</span>
-
-            <button
-              type="button"
-              onClick={() => setCurrentPage(15)}
-              className={`w-7 h-7 rounded-full flex items-center justify-center font-medium transition-colors cursor-pointer ${
-                currentPage === 15
-                  ? "bg-[#1D51A4] text-white font-bold"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              15
-            </button>
-
-            <button
-              type="button"
-              disabled={currentPage >= 15}
-              onClick={() => setCurrentPage((p) => Math.min(15, p + 1))}
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />

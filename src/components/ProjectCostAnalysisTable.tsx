@@ -50,11 +50,18 @@ export default function ProjectCostAnalysisTable({
   const [currentPage, setCurrentPage] = useState(1);
   const [sortDirection, setSortDirection] =
     useState<SortDirection>("asc");
+  const [prevTab, setPrevTab] = useState(activeTab);
+
+  if (activeTab !== prevTab) {
+    setPrevTab(activeTab);
+    setCurrentPage(1);
+  }
 
   const rawRows = costAnalysisByFilter[activeTab] ?? [];
 
   
   const handleSort = (key: SortKey) => {
+    setCurrentPage(1);
     if (sortKey === key) {
       setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
